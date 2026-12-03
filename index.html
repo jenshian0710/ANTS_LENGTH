@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>長方體表面最短路徑（小螞蟻爬行與比較）</title>
+  <style>
+    :root {
+      --px-a: 160px;
+      --px-b: 120px;
+      --px-c: 80px;
+      --half-a: 80px;
+      --half-b: 60px;
+      --half-c: 40px;
+      --zoom-scale: 1;
+      --fold-right-deg: 0deg;
+      --fold-back-deg: 0deg;
+      --fold-front-right-deg: 0deg;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background-color: #f3f6f9;
+      color: #1e293b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px 14px;
+      user-select: none;
+    }
+
+    .credit-header {
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .compare-board {
+      width: 96%;
+      max-width: 600px;
+      background: #ffffff;
+      padding: 10px 14px;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07);
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .board-status {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 2px;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .compare-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .compare-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch-line {
+      width: 20px;
+      height: 5px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.25);
+    }
+
+    .swatch-dashed {
+      width: 20px;
+      height: 0;
+      border-top: 4px dashed #06b6d4;
+      flex-shrink: 0;
+    }
+
+    .compare-formula {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .mystery-badge {
+      color: #64748b;
+      background: #e2e8f0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .scene-wrapper {
+      position: relative;
+      width: 460px;
+      height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .zoom-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: scale(var(--zoom-scale));
+      transform-origin: center center;
+    }
+
+    .scene {
+      width: var(--px-a);
+      height: var(--px-c);
+      perspective: 1000px;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scene:active {
+      cursor: grabbing;
+    }
+
+    .cuboid {
+      width: 0;
+      height: 0;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(32deg) rotateY(-38deg);
+    }
+
+    .face {
+      position: absolute;
+      border: 3px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      backface-visibility: visible;
+      transform-style: preserve-3d;
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, text-shadow 0.25s ease;
+    }
+
+    .face-label {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+      display: inline-block;
+    }
+
+    .front {
+      width: var(--px-a);
+      height: var(--px-c);
+      left: calc(var(--half-a) * -1);
+      top: calc(var(--half-c) * -1);
+      font-size: calc(min(var(--px-a), var(--px-c)) * 0.36);
+      background-color: rgb(217, 83, 79);
+      transform: rotateY(0deg) translateZ(var(--half-b));
+    }
+
+    .left {
+      width: var(--px-b);
+      height: var(--px-c);
+      left: calc(var(--half-b) * -1);
+      top: calc(var(--half-c) * -1);
+      font-size: calc(min(var(--px-b), var(--px-c)) * 0.36);
+      background-color: rgb(111, 108, 193);
+      transform: rotateY(-90deg) translateZ(var(--half-a));
+    }
+
+    .top {
+      width: var(--px-a);
+      height: var(--px-b);
+      left: calc(var(--half-a) * -1);
+      top: calc(var(--half-b) * -1);
+      font-size: calc(min(var(--px-a), var(--px-b)) * 0.36);
+      background-color: rgb(82, 178, 86);
+      transform: rotateX(90deg) translateZ(var(--half-c));
+    }
+
+    .bottom {
+      width: var(--px-a);
+      height: var(--px-b);
+      left: calc(var(--half-a) * -1);
+      top: calc(var(--half-b) * -1);
+      font-size: calc(min(var(--px-a), var(--px-b)) * 0.36);
+      background-color: rgb(235, 195, 52);
+      transform: rotateX(-90deg) translateZ(var(--half-c));
+    }
+
+    .cuboid.dim-front .front {
+      background-color: rgba(217, 83, 79, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+    .cuboid.dim-back .back {
+      background-color: rgba(66, 139, 202, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+    .cuboid.dim-right .right {
+      background-color: rgba(42, 161, 120, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+    .cuboid.dim-left .left {
+      background-color: rgba(111, 108, 193, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+    .cuboid.dim-top .top {
+      background-color: rgba(82, 178, 86, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+    .cuboid.dim-bottom .bottom {
+      background-color: rgba(235, 195, 52, 0.14);
+      border: 1px solid rgba(30, 41, 59, 0.32);
+      color: rgba(30, 41, 59, 0.35);
+      text-shadow: none;
+    }
+
+    .hinge-right {
+      position: absolute;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      transform: translate3d(var(--half-a), var(--half-c), 0px) rotateZ(var(--fold-right-deg));
+    }
+
+    .right-p1 {
+      width: var(--px-b);
+      height: var(--px-c);
+      left: calc(var(--half-b) * -1);
+      top: calc(var(--px-c) * -1);
+      font-size: calc(min(var(--px-b), var(--px-c)) * 0.36);
+      background-color: rgb(42, 161, 120);
+      transform-origin: 50% 100%;
+      transform: rotateY(90deg);
+    }
+
+    .hinge-front-right {
+      position: absolute;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      transform: translate3d(var(--half-a), 0px, var(--half-b)) rotateY(var(--fold-front-right-deg));
+    }
+
+    .right-p3 {
+      width: var(--px-b);
+      height: var(--px-c);
+      left: 0;
+      top: calc(var(--half-c) * -1);
+      font-size: calc(min(var(--px-b), var(--px-c)) * 0.36);
+      background-color: rgb(42, 161, 120);
+      transform-origin: 0% 50%;
+      transform: rotateY(90deg);
+    }
+
+    .hinge-back {
+      position: absolute;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      transform: translate3d(0px, var(--half-c), calc(var(--half-b) * -1)) rotateX(var(--fold-back-deg));
+    }
+
+    .back {
+      width: var(--px-a);
+      height: var(--px-c);
+      left: calc(var(--half-a) * -1);
+      top: calc(var(--px-c) * -1);
+      font-size: calc(min(var(--px-a), var(--px-c)) * 0.36);
+      background-color: rgb(66, 139, 202);
+      transform-origin: 50% 100%;
+      transform: rotateY(180deg);
+    }
+
+    .path-svg-front {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      transform: translateZ(1.5px);
+    }
+
+    .path-svg-back {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      transform: translateZ(-1.5px);
+    }
+
+    .overlay-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .screen-point {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .point-dot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+    }
+
+    .point-dot.is-endpoint {
+      width: 12px;
+      height: 12px;
+      border-width: 2.5px;
+    }
+
+    .point-tag {
+      position: absolute;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #ffffff;
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1.5px solid #ffffff;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .tag-left {
+      right: 9px;
+      top: 0;
+      transform: translateY(-50%);
+    }
+
+    .tag-right {
+      left: 10px;
+      top: 0;
+      transform: translateY(-50%);
+    }
+
+    .tag-top-right {
+      left: 8px;
+      bottom: 6px;
+    }
+
+    .tag-bottom-right {
+      left: 8px;
+      top: 6px;
+    }
+
+    .ant-walker {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .ant-body {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.5px solid #1e293b;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.35);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .ant-badge {
+      position: absolute;
+      left: 0;
+      bottom: 13px;
+      transform: translateX(-50%);
+      font-size: 9px;
+      font-weight: 800;
+      color: #ffffff;
+      padding: 1px 5px;
+      border-radius: 5px;
+      border: 1px solid #ffffff;
+      white-space: nowrap;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .controls {
+      width: 96%;
+      max-width: 600px;
+      background: #ffffff;
+      padding: 14px 18px;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
+      margin-bottom: -5px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .path-switch-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 5px;
+      border-radius: 11px;
+    }
+
+    .myth-switch-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 5px;
+      border-radius: 11px;
+    }
+
+    .btn-path {
+      padding: 7px 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      background-color: transparent;
+      color: #475569;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.18s ease;
+    }
+
+    .btn-title-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-badge {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .btn-path.active {
+      background-color: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    .btn-path[data-key="p1"].active { border-color: #ff2a2a; }
+    .btn-path[data-key="p2"].active { border-color: #2563eb; }
+    .btn-path[data-key="p3"].active { border-color: #9333ea; }
+    .btn-path[data-key="m1"].active { border-color: #f97316; }
+    .btn-path[data-key="m2"].active { border-color: #06b6d4; }
+
+    .path-len-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .btn-path.is-min .path-len-sub {
+      color: #dc2626;
+      font-weight: 700;
+    }
+
+    .race-bar {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr 0.8fr 1fr;
+      gap: 7px;
+    }
+
+    .unfold-bar {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 0.8fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hinge-select {
+      padding: 8px 8px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e293b;
+      background-color: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button.action-btn {
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease, opacity 0.2s ease, transform 0.1s ease;
+    }
+
+    button.action-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-race {
+      background-color: #16a34a;
+      color: #ffffff;
+    }
+
+    .btn-race:hover:not(:disabled) {
+      background-color: #15803d;
+    }
+
+    .btn-reveal {
+      background-color: #0f172a;
+      color: #ffffff;
+    }
+
+    .btn-reveal:hover:not(:disabled) {
+      background-color: #334155;
+    }
+
+    .btn-hide {
+      background-color: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .btn-hide:hover:not(:disabled) {
+      background-color: #fde68a;
+    }
+
+    .btn-unfold {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-unfold:hover:not(:disabled) {
+      background-color: #1d4ed8;
+    }
+
+    .btn-fold {
+      background-color: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .btn-fold:hover:not(:disabled) {
+      background-color: #cbd5e1;
+    }
+
+    .dim-grid,
+    .angle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .degree-value {
+      font-variant-numeric: tabular-nums;
+      color: #2563eb;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="credit-header">設計者：林口國中李政憲老師 ｜ 長方體表面最短路徑（小螞蟻爬行與比較）</div>
+
+  <div class="compare-board" id="compareBoard"></div>
+
+  <div class="scene-wrapper" id="sceneWrapper">
+    <div class="zoom-stage" id="zoomStage">
+      <div class="scene" id="scene">
+        <div class="cuboid" id="cuboid">
+          <!-- 前面 -->
+          <div class="face front" data-face="front">
+            <span class="face-label">前</span>
+            <svg id="svgP3FrontF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP3FrontF" x1="0" y1="100" x2="100" y2="33.33" stroke="#9333ea" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgP3FrontB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP3FrontB" x1="0" y1="100" x2="100" y2="33.33" stroke="#9333ea" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+
+            <svg id="svgM2P3FrontF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="100" x2="100" y2="50" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgM2P3FrontB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="100" x2="100" y2="50" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <!-- 上面 -->
+          <div class="face top" data-face="top">
+            <span class="face-label">上</span>
+          </div>
+
+          <!-- 下面（底面） -->
+          <div class="face bottom" data-face="bottom">
+            <span class="face-label">下</span>
+            <svg id="svgP1BottomF" class="path-svg-front" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP1BottomF" x1="0" y1="0" x2="100" y2="66.67" stroke="#ff2a2a" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgP1BottomB" class="path-svg-back" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP1BottomB" x1="0" y1="0" x2="100" y2="66.67" stroke="#ff2a2a" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+
+            <svg id="svgP2BottomF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP2BottomF" x1="0" y1="0" x2="60" y2="100" stroke="#2563eb" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgP2BottomB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line id="lineP2BottomB" x1="0" y1="0" x2="60" y2="100" stroke="#2563eb" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+
+            <svg id="svgM1BottomF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polyline points="0,0 100,0 100,100" fill="none" stroke="#f97316" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg id="svgM1BottomB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polyline points="0,0 100,0 100,100" fill="none" stroke="#f97316" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+
+            <svg id="svgM2P1BottomF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="0" x2="100" y2="50" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgM2P1BottomB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="0" x2="100" y2="50" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+
+            <svg id="svgM2P2BottomF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="0" x2="50" y2="100" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+            <svg id="svgM2P2BottomB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <line x1="0" y1="0" x2="50" y2="100" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <!-- 左面 -->
+          <div class="face left" data-face="left">
+            <span class="face-label">左</span>
+          </div>
+
+          <!-- 單一底→右展開鉸鏈 -->
+          <div class="hinge-right" id="hingeRight">
+            <div class="face right right-p1" data-face="right-p1">
+              <span class="face-label">右</span>
+              <svg id="svgP1RightF" class="path-svg-front" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP1RightF" x1="66.67" y1="100" x2="100" y2="0" stroke="#ff2a2a" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgP1RightB" class="path-svg-back" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP1RightB" x1="66.67" y1="100" x2="100" y2="0" stroke="#ff2a2a" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+
+              <svg id="svgM1RightF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="100" y1="100" x2="100" y2="0" stroke="#f97316" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgM1RightB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="100" y1="100" x2="100" y2="0" stroke="#f97316" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+
+              <svg id="svgM2P1RightF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="50" y1="100" x2="100" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgM2P1RightB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="50" y1="100" x2="100" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- 單一前→右展開鉸鏈 -->
+          <div class="hinge-front-right hidden" id="hingeFrontRight">
+            <div class="face right right-p3" data-face="right-p3">
+              <span class="face-label">右</span>
+              <svg id="svgP3RightF" class="path-svg-front" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP3RightF" x1="0" y1="33.33" x2="100" y2="0" stroke="#9333ea" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgP3RightB" class="path-svg-back" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP3RightB" x1="0" y1="33.33" x2="100" y2="0" stroke="#9333ea" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+
+              <svg id="svgM2P3RightF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="0" y1="50" x2="100" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgM2P3RightB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="0" y1="50" x2="100" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- 單一底→後展開鉸鏈 -->
+          <div class="hinge-back" id="hingeBack">
+            <div class="face back" data-face="back">
+              <span class="face-label">後</span>
+              <svg id="svgP2BackF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP2BackF" x1="40" y1="100" x2="0" y2="0" stroke="#2563eb" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgP2BackB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line id="lineP2BackB" x1="40" y1="100" x2="0" y2="0" stroke="#2563eb" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+
+              <svg id="svgM2P2BackF" class="path-svg-front hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="50" y1="100" x2="0" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+              <svg id="svgM2P2BackB" class="path-svg-back hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <line x1="50" y1="100" x2="0" y2="0" stroke="#06b6d4" stroke-width="5" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" stroke-linecap="round" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 螢幕空間座標點與可愛小螞蟻層 -->
+      <div class="overlay-labels" id="overlayLabels">
+        <div class="screen-point" id="ptA">
+          <div class="point-dot is-endpoint" style="background-color:#0f172a;"></div>
+          <div class="point-tag tag-left coord-text" style="background-color:rgba(15,23,42,0.92);">A(0,0,0)</div>
+        </div>
+
+        <div class="screen-point" id="ptM1">
+          <div class="point-dot" style="background-color:#ff2a2a;"></div>
+          <div class="point-tag tag-bottom-right coord-text mid-coord-text" id="tagM1" style="background-color:rgba(185,28,28,0.92);">M₁(4, 2, 0)</div>
+        </div>
+
+        <div class="screen-point hidden" id="ptM2">
+          <div class="point-dot" style="background-color:#2563eb;"></div>
+          <div class="point-tag tag-top-right coord-text mid-coord-text" id="tagM2" style="background-color:rgba(29,78,216,0.92);">M₂(2.4, 3, 0)</div>
+        </div>
+
+        <div class="screen-point hidden" id="ptM3">
+          <div class="point-dot" style="background-color:#9333ea;"></div>
+          <div class="point-tag tag-top-right coord-text mid-coord-text" id="tagM3" style="background-color:rgba(109,40,217,0.92);">M₃(4, 0, 1.14)</div>
+        </div>
+
+        <div class="screen-point hidden" id="ptMyth1P1">
+          <div class="point-dot" style="background-color:#f97316;"></div>
+          <div class="point-tag tag-bottom-right coord-text mid-coord-text" id="tagMyth1P1" style="background-color:rgba(194,65,12,0.92);">(4,0,0)</div>
+        </div>
+        <div class="screen-point hidden" id="ptMyth1P2">
+          <div class="point-dot" style="background-color:#f97316;"></div>
+          <div class="point-tag tag-right coord-text mid-coord-text" id="tagMyth1P2" style="background-color:rgba(194,65,12,0.92);">(4,3,0)</div>
+        </div>
+
+        <div class="screen-point hidden" id="ptMyth2Mid">
+          <div class="point-dot" style="background-color:#06b6d4;"></div>
+          <div class="point-tag tag-bottom-right coord-text mid-coord-text" id="tagMyth2Mid" style="background-color:rgba(14,116,144,0.94);">中點(4, 1.5, 0)</div>
+        </div>
+
+        <div class="screen-point" id="ptB">
+          <div class="point-dot is-endpoint" style="background-color:#0f172a;"></div>
+          <div class="point-tag tag-right coord-text" id="tagB" style="background-color:rgba(15,23,42,0.92);">B(4,3,2)</div>
+        </div>
+
+        <div class="ant-walker hidden" id="antP1">
+          <div class="ant-body" style="border-color:#ff2a2a;">🐜</div>
+          <div class="ant-badge" style="background:#ff2a2a;">路1</div>
+        </div>
+        <div class="ant-walker hidden" id="antP2">
+          <div class="ant-body" style="border-color:#2563eb;">🐜</div>
+          <div class="ant-badge" style="background:#2563eb;">路2</div>
+        </div>
+        <div class="ant-walker hidden" id="antP3">
+          <div class="ant-body" style="border-color:#9333ea;">🐜</div>
+          <div class="ant-badge" style="background:#9333ea;">路3</div>
+        </div>
+        <div class="ant-walker hidden" id="antM1">
+          <div class="ant-body" style="border-color:#f97316;">🐜</div>
+          <div class="ant-badge" style="background:#f97316;">迷思1</div>
+        </div>
+        <div class="ant-walker hidden" id="antM2">
+          <div class="ant-body" style="border-color:#06b6d4;">🐜</div>
+          <div class="ant-badge" style="background:#06b6d4;">迷思2</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="section-tag">
+      <span>三種展開直線路徑（可複選同時比較）</span>
+      <span>先計算與猜測，再讓螞蟻爬行揭曉</span>
+    </div>
+    <div class="path-switch-row">
+      <button type="button" class="btn-path active" id="btnP1" data-key="p1">
+        <span class="btn-title-row"><span class="dot-badge" style="background:#ff2a2a;"></span>路徑 1：底→右</span>
+        <span class="path-len-sub" id="subP1">？待計算</span>
+      </button>
+      <button type="button" class="btn-path" id="btnP2" data-key="p2">
+        <span class="btn-title-row"><span class="dot-badge" style="background:#2563eb;"></span>路徑 2：底→後</span>
+        <span class="path-len-sub" id="subP2">？待計算</span>
+      </button>
+      <button type="button" class="btn-path" id="btnP3" data-key="p3">
+        <span class="btn-title-row"><span class="dot-badge" style="background:#9333ea;"></span>路徑 3：前→右</span>
+        <span class="path-len-sub" id="subP3">？待計算</span>
+      </button>
+    </div>
+
+    <div class="section-tag">
+      <span>常見錯誤迷思概念（可複選；「迷思 2」點選後依 3 種中點輪流循環）</span>
+    </div>
+    <div class="myth-switch-row">
+      <button type="button" class="btn-path" id="btnM1" data-key="m1">
+        <span class="btn-title-row"><span class="dot-badge" style="background:#f97316;"></span>迷思 1：沿著邊長走</span>
+        <span class="path-len-sub" id="subM1">？待計算</span>
+      </button>
+      <button type="button" class="btn-path" id="btnM2" data-key="m2" title="點選可在 3 種中點路徑之間輪流循環">
+        <span class="btn-title-row"><span class="dot-badge" style="background:#06b6d4;"></span><span id="titleM2">迷思 2 (1/3)：走底→右中點</span></span>
+        <span class="path-len-sub" id="subM2">？待計算</span>
+      </button>
+    </div>
+
+    <div class="race-bar">
+      <button type="button" class="action-btn btn-race" id="btnRace">🐜 螞蟻爬行並揭曉</button>
+      <button type="button" class="action-btn btn-reveal" id="btnReveal">直接揭曉</button>
+      <button type="button" class="action-btn btn-hide" id="btnHide">隱藏答案</button>
+      <select id="coordModeSelect" class="hinge-select" title="控制點座標文字是否遮擋路徑">
+        <option value="compact">座標：精簡(A/B)</option>
+        <option value="all">座標：顯示全部</option>
+        <option value="none">座標：全部隱藏</option>
+      </select>
+    </div>
+
+    <div class="unfold-bar">
+      <select id="hingeSelect" class="hinge-select" title="選擇要展開的兩面方向">
+        <option value="1">展開面：底 → 右</option>
+        <option value="2">展開面：底 → 後</option>
+        <option value="3">展開面：前 → 右</option>
+      </select>
+      <button type="button" class="action-btn btn-unfold" id="btnUnfold">展開兩面</button>
+      <button type="button" class="action-btn btn-fold" id="btnFold" disabled>摺回</button>
+    </div>
+
+    <div class="dim-grid">
+      <div class="control-group">
+        <div class="control-label">
+          <label for="dimA">長 (a)</label>
+          <span class="degree-value"><span id="valA">4</span></span>
+        </div>
+        <input type="range" id="dimA" min="1" max="6" step="1" value="4">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <label for="dimB">寬 (b)</label>
+          <span class="degree-value"><span id="valB">3</span></span>
+        </div>
+        <input type="range" id="dimB" min="1" max="6" step="1" value="3">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <label for="dimC">高 (c)</label>
+          <span class="degree-value"><span id="valC">2</span></span>
+        </div>
+        <input type="range" id="dimC" min="1" max="6" step="1" value="2">
+      </div>
+    </div>
+
+    <div class="angle-grid">
+      <div class="control-group">
+        <div class="control-label">
+          <label for="rotateX">水平軸 (X)</label>
+          <span class="degree-value"><span id="valX">32</span>°</span>
+        </div>
+        <input type="range" id="rotateX" min="-180" max="180" value="32">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <label for="rotateY">垂直軸 (Y)</label>
+          <span class="degree-value"><span id="valY">-38</span>°</span>
+        </div>
+        <input type="range" id="rotateY" min="-180" max="180" value="-38">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <label for="zoomRange">放大縮小</label>
+          <span class="degree-value"><span id="valZoom">100</span>%</span>
+        </div>
+        <input type="range" id="zoomRange" min="50" max="150" step="5" value="100">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const scene = document.getElementById('scene');
+    const cuboid = document.getElementById('cuboid');
+    const compareBoard = document.getElementById('compareBoard');
+
+    const sliderA = document.getElementById('dimA');
+    const sliderB = document.getElementById('dimB');
+    const sliderC = document.getElementById('dimC');
+    const valA = document.getElementById('valA');
+    const valB = document.getElementById('valB');
+    const valC = document.getElementById('valC');
+
+    const sliderX = document.getElementById('rotateX');
+    const sliderY = document.getElementById('rotateY');
+    const sliderZoom = document.getElementById('zoomRange');
+    const valX = document.getElementById('valX');
+    const valY = document.getElementById('valY');
+    const valZoom = document.getElementById('valZoom');
+
+    const btnP1 = document.getElementById('btnP1');
+    const btnP2 = document.getElementById('btnP2');
+    const btnP3 = document.getElementById('btnP3');
+    const btnM1 = document.getElementById('btnM1');
+    const btnM2 = document.getElementById('btnM2');
+    const titleM2 = document.getElementById('titleM2');
+
+    const subP1 = document.getElementById('subP1');
+    const subP2 = document.getElementById('subP2');
+    const subP3 = document.getElementById('subP3');
+    const subM1 = document.getElementById('subM1');
+    const subM2 = document.getElementById('subM2');
+
+    const btnRace = document.getElementById('btnRace');
+    const btnReveal = document.getElementById('btnReveal');
+    const btnHide = document.getElementById('btnHide');
+    const coordModeSelect = document.getElementById('coordModeSelect');
+    const hingeSelect = document.getElementById('hingeSelect');
+    const btnUnfold = document.getElementById('btnUnfold');
+    const btnFold = document.getElementById('btnFold');
+
+    const hingeRight = document.getElementById('hingeRight');
+    const hingeFrontRight = document.getElementById('hingeFrontRight');
+
+    const svgGroups = {
+      p1B: [document.getElementById('svgP1BottomF'), document.getElementById('svgP1BottomB')],
+      p1R: [document.getElementById('svgP1RightF'), document.getElementById('svgP1RightB')],
+      p2B: [document.getElementById('svgP2BottomF'), document.getElementById('svgP2BottomB')],
+      p2Back: [document.getElementById('svgP2BackF'), document.getElementById('svgP2BackB')],
+      p3F: [document.getElementById('svgP3FrontF'), document.getElementById('svgP3FrontB')],
+      p3R: [document.getElementById('svgP3RightF'), document.getElementById('svgP3RightB')],
+      m1B: [document.getElementById('svgM1BottomF'), document.getElementById('svgM1BottomB')],
+      m1R: [document.getElementById('svgM1RightF'), document.getElementById('svgM1RightB')],
+      m2P1B: [document.getElementById('svgM2P1BottomF'), document.getElementById('svgM2P1BottomB')],
+      m2P1R: [document.getElementById('svgM2P1RightF'), document.getElementById('svgM2P1RightB')],
+      m2P2B: [document.getElementById('svgM2P2BottomF'), document.getElementById('svgM2P2BottomB')],
+      m2P2Back: [document.getElementById('svgM2P2BackF'), document.getElementById('svgM2P2BackB')],
+      m2P3F: [document.getElementById('svgM2P3FrontF'), document.getElementById('svgM2P3FrontB')],
+      m2P3R: [document.getElementById('svgM2P3RightF'), document.getElementById('svgM2P3RightB')]
+    };
+
+    const lines = {
+      p1B: [document.getElementById('lineP1BottomF'), document.getElementById('lineP1BottomB')],
+      p1R: [document.getElementById('lineP1RightF'), document.getElementById('lineP1RightB')],
+      p2B: [document.getElementById('lineP2BottomF'), document.getElementById('lineP2BottomB')],
+      p2Back: [document.getElementById('lineP2BackF'), document.getElementById('lineP2BackB')],
+      p3F: [document.getElementById('lineP3FrontF'), document.getElementById('lineP3FrontB')],
+      p3R: [document.getElementById('lineP3RightF'), document.getElementById('lineP3RightB')]
+    };
+
+    const ptA = document.getElementById('ptA');
+    const ptM1 = document.getElementById('ptM1');
+    const ptM2 = document.getElementById('ptM2');
+    const ptM3 = document.getElementById('ptM3');
+    const ptMyth1P1 = document.getElementById('ptMyth1P1');
+    const ptMyth1P2 = document.getElementById('ptMyth1P2');
+    const ptMyth2Mid = document.getElementById('ptMyth2Mid');
+    const ptB = document.getElementById('ptB');
+
+    const tagM1 = document.getElementById('tagM1');
+    const tagM2 = document.getElementById('tagM2');
+    const tagM3 = document.getElementById('tagM3');
+    const tagMyth1P1 = document.getElementById('tagMyth1P1');
+    const tagMyth1P2 = document.getElementById('tagMyth1P2');
+    const tagMyth2Mid = document.getElementById('tagMyth2Mid');
+    const tagB = document.getElementById('tagB');
+
+    const ants = {
+      p1: document.getElementById('antP1'),
+      p2: document.getElementById('antP2'),
+      p3: document.getElementById('antP3'),
+      m1: document.getElementById('antM1'),
+      m2: document.getElementById('antM2')
+    };
+
+    let dimA = 4;
+    let dimB = 3;
+    let dimC = 2;
+    let unitPx = 40;
+    let rotX = 32;
+    let rotY = -38;
+    let zoomPct = 100;
+
+    const selected = {
+      p1: true,
+      p2: false,
+      p3: false,
+      m1: false,
+      m2: false
+    };
+
+    const myth2Order = [1, 2, 3];
+    let myth2CycleIdx = 0;
+
+    let coordMode = 'compact';
+    let activeHinge = 1;
+    let foldProgress = 0;
+    let animId = null;
+
+    let isAntCrawling = false;
+    let antCrawlProgress = 0;
+    let antAnimId = null;
+    let answerRevealed = false;
+
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+
+    function getCurrentMyth2Mode() {
+      return myth2Order[myth2CycleIdx];
+    }
+
+    function applyCoordVisibility() {
+      document.querySelectorAll('.coord-text').forEach((el) => {
+        if (coordMode === 'none') {
+          el.classList.add('hidden');
+        } else if (coordMode === 'compact') {
+          el.classList.toggle('hidden', el.classList.contains('mid-coord-text'));
+        } else {
+          el.classList.remove('hidden');
+        }
+      });
+    }
+
+    function clampAngle(angle) {
+      while (angle > 180) angle -= 360;
+      while (angle < -180) angle += 360;
+      return Math.round(angle);
+    }
+
+    function degToRad(deg) {
+      return (deg * Math.PI) / 180;
+    }
+
+    function setLineCoords(linePair, x1, y1, x2, y2) {
+      for (const el of linePair) {
+        el.setAttribute('x1', x1);
+        el.setAttribute('y1', y1);
+        el.setAttribute('x2', x2);
+        el.setAttribute('y2', y2);
+      }
+    }
+
+    function setSvgGroupHidden(groupPair, hidden) {
+      for (const el of groupPair) {
+        el.classList.toggle('hidden', hidden);
+      }
+    }
+
+    function formatRadical(n) {
+      const rootInt = Math.round(Math.sqrt(n));
+      if (rootInt * rootInt === n) {
+        return `${rootInt}`;
+      }
+      let out = 1;
+      let rem = n;
+      for (let d = 2; d * d <= rem; d++) {
+        while (rem % (d * d) === 0) {
+          out *= d;
+          rem /= d * d;
+        }
+      }
+      return out > 1 ? `${out}√${rem}` : `√${rem}`;
+    }
+
+    function formatCoordNum(val) {
+      return Number.isInteger(val) ? `${val}` : val.toFixed(2).replace(/\.?0+$/, '');
+    }
+
+    function rotateXVec(v, deg) {
+      const r = degToRad(deg);
+      const c = Math.cos(r);
+      const s = Math.sin(r);
+      return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
+    }
+
+    function rotateYVec(v, deg) {
+      const r = degToRad(deg);
+      const c = Math.cos(r);
+      const s = Math.sin(r);
+      return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
+    }
+
+    function rotateZVec(v, deg) {
+      const r = degToRad(deg);
+      const c = Math.cos(r);
+      const s = Math.sin(r);
+      return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]];
+    }
+
+    function addVec(a, b) {
+      return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    }
+
+    function projectWorldPoint(wx, wy, wz) {
+      const pxA = dimA * unitPx;
+      const pxB = dimB * unitPx;
+      const pxC = dimC * unitPx;
+      const halfA = pxA / 2;
+      const halfB = pxB / 2;
+      const halfC = pxC / 2;
+
+      let p = [wx * unitPx - halfA, halfC - wz * unitPx, halfB - wy * unitPx];
+      const fDeg = foldProgress;
+
+      if (activeHinge === 1 && fDeg > 0) {
+        const pivot = [halfA, halfC, 0];
+        if (wx > dimA + 1e-6 || (Math.abs(wx - dimA) < 1e-6 && wz > 1e-6)) {
+          p = addVec(pivot, rotateZVec([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], fDeg));
+        }
+      } else if (activeHinge === 2 && fDeg > 0) {
+        const pivot = [0, halfC, -halfB];
+        if (wy > dimB + 1e-6 || (Math.abs(wy - dimB) < 1e-6 && wz > 1e-6)) {
+          p = addVec(pivot, rotateXVec([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], fDeg));
+        }
+      } else if (activeHinge === 3 && fDeg > 0) {
+        const pivot = [halfA, 0, halfB];
+        if (wx > dimA + 1e-6 || (Math.abs(wx - dimA) < 1e-6 && wy > 1e-6)) {
+          p = addVec(pivot, rotateYVec([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], -fDeg));
+        }
+      }
+
+      p = rotateYVec(p, rotY);
+      p = rotateXVec(p, rotX);
+
+      const perspective = 1000;
+      const scale = perspective / Math.max(250, perspective - p[2]);
+      return {
+        x: p[0] * scale,
+        y: p[1] * scale
+      };
+    }
+
+    function updateFaceLabelsOrientation() {
+      const upsideDown = Math.abs(rotX) > 90 ? 'rotate(180deg)' : 'none';
+      document.querySelectorAll('.face-label').forEach((el) => {
+        el.style.transform = upsideDown;
+      });
+    }
+
+    function getMyth2Metrics() {
+      const mMode = getCurrentMyth2Mode();
+      const slotLabel = `(${myth2CycleIdx + 1}/3)`;
+
+      if (mMode === 1) {
+        const halfB = dimB / 2;
+        const len = Math.sqrt(dimA ** 2 + halfB ** 2) + Math.sqrt(halfB ** 2 + dimC ** 2);
+        return {
+          mode: mMode,
+          slotLabel,
+          routeLabel: '底→右',
+          midCoord: [dimA, halfB, 0],
+          midText: `中點(${dimA}, ${formatCoordNum(halfB)}, 0)`,
+          formulaHtml: `√(${dimA}²+${formatCoordNum(halfB)}²) + √(${formatCoordNum(halfB)}²+${dimC}²) ≈ ${len.toFixed(2)}`,
+          len,
+          isCollinear: dimA === dimC
+        };
+      } else if (mMode === 2) {
+        const halfA = dimA / 2;
+        const len = Math.sqrt(halfA ** 2 + dimB ** 2) + Math.sqrt(halfA ** 2 + dimC ** 2);
+        return {
+          mode: mMode,
+          slotLabel,
+          routeLabel: '底→後',
+          midCoord: [halfA, dimB, 0],
+          midText: `中點(${formatCoordNum(halfA)}, ${dimB}, 0)`,
+          formulaHtml: `√(${formatCoordNum(halfA)}²+${dimB}²) + √(${formatCoordNum(halfA)}²+${dimC}²) ≈ ${len.toFixed(2)}`,
+          len,
+          isCollinear: dimB === dimC
+        };
+      } else {
+        const halfC = dimC / 2;
+        const len = Math.sqrt(dimA ** 2 + halfC ** 2) + Math.sqrt(dimB ** 2 + halfC ** 2);
+        return {
+          mode: mMode,
+          slotLabel,
+          routeLabel: '前→右',
+          midCoord: [dimA, 0, halfC],
+          midText: `中點(${dimA}, 0, ${formatCoordNum(halfC)})`,
+          formulaHtml: `√(${dimA}²+${formatCoordNum(halfC)}²) + √(${dimB}²+${formatCoordNum(halfC)}²) ≈ ${len.toFixed(2)}`,
+          len,
+          isCollinear: dimA === dimB
+        };
+      }
+    }
+
+    function placeScreenPoint(el, pt) {
+      el.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
+    }
+
+    function lerp3D(p1, p2, t) {
+      return [
+        p1[0] + (p2[0] - p1[0]) * t,
+        p1[1] + (p2[1] - p1[1]) * t,
+        p1[2] + (p2[2] - p1[2]) * t
+      ];
+    }
+
+    function samplePolyline3D(waypoints, t) {
+      if (t <= 0) return waypoints[0];
+      if (t >= 1) return waypoints[waypoints.length - 1];
+
+      const segLens = [];
+      let total = 0;
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const dx = waypoints[i + 1][0] - waypoints[i][0];
+        const dy = waypoints[i + 1][1] - waypoints[i][1];
+        const dz = waypoints[i + 1][2] - waypoints[i][2];
+        const d = Math.hypot(dx, dy, dz);
+        segLens.push(d);
+        total += d;
+      }
+      if (total <= 1e-9) return waypoints[0];
+
+      let targetDist = total * t;
+      for (let i = 0; i < segLens.length; i++) {
+        if (targetDist <= segLens[i] || i === segLens.length - 1) {
+          const localT = segLens[i] > 1e-9 ? Math.max(0, Math.min(1, targetDist / segLens[i])) : 1;
+          return lerp3D(waypoints[i], waypoints[i + 1], localT);
+        }
+        targetDist -= segLens[i];
+      }
+      return waypoints[waypoints.length - 1];
+    }
+
+    function updateAntsPositions() {
+      const m1Y = dimB * (dimA / (dimA + dimC));
+      const m2X = dimA * (dimB / (dimB + dimC));
+      const m3Z = dimC * (dimA / (dimA + dimB));
+      const myth2Info = getMyth2Metrics();
+
+      const configs = [
+        { key: 'p1', el: ants.p1, pts: [[0, 0, 0], [dimA, m1Y, 0], [dimA, dimB, dimC]] },
+        { key: 'p2', el: ants.p2, pts: [[0, 0, 0], [m2X, dimB, 0], [dimA, dimB, dimC]] },
+        { key: 'p3', el: ants.p3, pts: [[0, 0, 0], [dimA, 0, m3Z], [dimA, dimB, dimC]] },
+        { key: 'm1', el: ants.m1, pts: [[0, 0, 0], [dimA, 0, 0], [dimA, dimB, 0], [dimA, dimB, dimC]] },
+        { key: 'm2', el: ants.m2, pts: [[0, 0, 0], myth2Info.midCoord, [dimA, dimB, dimC]] }
+      ];
+
+      for (const cfg of configs) {
+        const showAnt = selected[cfg.key] && (isAntCrawling || answerRevealed || antCrawlProgress > 0);
+        cfg.el.classList.toggle('hidden', !showAnt);
+        if (!showAnt) continue;
+        const wp = samplePolyline3D(cfg.pts, antCrawlProgress);
+        placeScreenPoint(cfg.el, projectWorldPoint(wp[0], wp[1], wp[2]));
+      }
+    }
+
+    function updateOverlayMarkers() {
+      const m1Y = dimB * (dimA / (dimA + dimC));
+      const m2X = dimA * (dimB / (dimB + dimC));
+      const m3Z = dimC * (dimA / (dimA + dimB));
+      const myth2Info = getMyth2Metrics();
+
+      placeScreenPoint(ptA, projectWorldPoint(0, 0, 0));
+      placeScreenPoint(ptM1, projectWorldPoint(dimA, m1Y, 0));
+      placeScreenPoint(ptM2, projectWorldPoint(m2X, dimB, 0));
+      placeScreenPoint(ptM3, projectWorldPoint(dimA, 0, m3Z));
+      placeScreenPoint(ptMyth1P1, projectWorldPoint(dimA, 0, 0));
+      placeScreenPoint(ptMyth1P2, projectWorldPoint(dimA, dimB, 0));
+      placeScreenPoint(ptMyth2Mid, projectWorldPoint(...myth2Info.midCoord));
+      placeScreenPoint(ptB, projectWorldPoint(dimA, dimB, dimC));
+
+      updateAntsPositions();
+    }
+
+    function updateZoom() {
+      document.documentElement.style.setProperty('--zoom-scale', (zoomPct / 100).toFixed(2));
+      sliderZoom.value = zoomPct;
+      valZoom.textContent = zoomPct;
+    }
+
+    function updateCuboidTransform() {
+      cuboid.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      sliderX.value = rotX;
+      sliderY.value = rotY;
+      valX.textContent = rotX;
+      valY.textContent = rotY;
+      updateFaceLabelsOrientation();
+      updateOverlayMarkers();
+    }
+
+    function renderCompareBoard(sq1, sq2, sq3, rad1, rad2, rad3, dec1, dec2, dec3, myth1Len, myth2Info) {
+      const rows = [];
+      const activeCount = Object.values(selected).filter(Boolean).length;
+
+      let statusText = '請先計算並猜測長度，再按「螞蟻爬行並揭曉」';
+      if (isAntCrawling) {
+        statusText = `🐜 小螞蟻正在爬行中（${Math.round(antCrawlProgress * 100)}%），爬完後揭曉結果…`;
+      } else if (answerRevealed) {
+        statusText = `已揭曉（共比較 ${activeCount} 條路徑）`;
+      }
+
+      rows.push(`
+        <div class="board-status">
+          <span>${statusText}</span>
+          <span>${answerRevealed ? '★ 標示全域最短' : '答案隱藏中'}</span>
+        </div>
+      `);
+
+      if (selected.p1) {
+        const simp = rad1 === `√${sq1}` ? `√${sq1}` : `√${sq1} = ${rad1}`;
+        const rightSide = answerRevealed
+          ? `<span style="color:#dc2626;">√((${dimA}+${dimC})²+${dimB}²) = ${simp} ≈ ${dec1}</span>`
+          : `<span class="mystery-badge">？待計算與猜測</span>`;
+        rows.push(`
+          <div class="compare-item">
+            <div class="compare-left"><span class="swatch-line" style="background:#ff2a2a;"></span><span>路徑 1（底→右）</span></div>
+            <div class="compare-formula">${rightSide}</div>
+          </div>
+        `);
+      }
+      if (selected.p2) {
+        const simp = rad2 === `√${sq2}` ? `√${sq2}` : `√${sq2} = ${rad2}`;
+        const rightSide = answerRevealed
+          ? `<span style="color:#2563eb;">√((${dimB}+${dimC})²+${dimA}²) = ${simp} ≈ ${dec2}</span>`
+          : `<span class="mystery-badge">？待計算與猜測</span>`;
+        rows.push(`
+          <div class="compare-item">
+            <div class="compare-left"><span class="swatch-line" style="background:#2563eb;"></span><span>路徑 2（底→後）</span></div>
+            <div class="compare-formula">${rightSide}</div>
+          </div>
+        `);
+      }
+      if (selected.p3) {
+        const simp = rad3 === `√${sq3}` ? `√${sq3}` : `√${sq3} = ${rad3}`;
+        const rightSide = answerRevealed
+          ? `<span style="color:#7c3aed;">√((${dimA}+${dimB})²+${dimC}²) = ${simp} ≈ ${dec3}</span>`
+          : `<span class="mystery-badge">？待計算與猜測</span>`;
+        rows.push(`
+          <div class="compare-item">
+            <div class="compare-left"><span class="swatch-line" style="background:#9333ea;"></span><span>路徑 3（前→右）</span></div>
+            <div class="compare-formula">${rightSide}</div>
+          </div>
+        `);
+      }
+      if (selected.m1) {
+        const rightSide = answerRevealed
+          ? `<span style="color:#ea580c;">${dimA} + ${dimB} + ${dimC} = ${myth1Len.toFixed(2)}</span>`
+          : `<span class="mystery-badge">？待計算與猜測</span>`;
+        rows.push(`
+          <div class="compare-item">
+            <div class="compare-left"><span class="swatch-line" style="background:#f97316;"></span><span>迷思 1（沿邊長走）</span></div>
+            <div class="compare-formula">${rightSide}</div>
+          </div>
+        `);
+      }
+      if (selected.m2) {
+        const tag = myth2Info.isCollinear ? '恰共線' : '有折角';
+        const rightSide = answerRevealed
+          ? `<span style="color:#0891b2;">${myth2Info.formulaHtml}（${tag}）</span>`
+          : `<span class="mystery-badge">？待計算與猜測</span>`;
+        rows.push(`
+          <div class="compare-item">
+            <div class="compare-left"><span class="swatch-dashed"></span><span>迷思 2 ${myth2Info.slotLabel}（${myth2Info.routeLabel}中點）</span></div>
+            <div class="compare-formula">${rightSide}</div>
+          </div>
+        `);
+      }
+      compareBoard.innerHTML = rows.join('');
+    }
+
+    function updateDimensions() {
+      valA.textContent = dimA;
+      valB.textContent = dimB;
+      valC.textContent = dimC;
+
+      const maxSpan = Math.max(dimA + dimB, dimA + dimC, dimB + dimC);
+      unitPx = Math.min(42, Math.floor(200 / maxSpan));
+
+      const pxA = dimA * unitPx;
+      const pxB = dimB * unitPx;
+      const pxC = dimC * unitPx;
+      const halfA = pxA / 2;
+      const halfB = pxB / 2;
+      const halfC = pxC / 2;
+
+      const root = document.documentElement.style;
+      root.setProperty('--px-a', `${pxA}px`);
+      root.setProperty('--px-b', `${pxB}px`);
+      root.setProperty('--px-c', `${pxC}px`);
+      root.setProperty('--half-a', `${halfA}px`);
+      root.setProperty('--half-b', `${halfB}px`);
+      root.setProperty('--half-c', `${halfC}px`);
+
+      const r1 = dimA / (dimA + dimC);
+      const m1Y = dimB * r1;
+      const p1Percent = (r1 * 100).toFixed(2);
+      setLineCoords(lines.p1B, 0, 0, 100, p1Percent);
+      setLineCoords(lines.p1R, p1Percent, 100, 100, 0);
+      tagM1.textContent = `M₁(${dimA}, ${formatCoordNum(m1Y)}, 0)`;
+
+      const r2 = dimB / (dimB + dimC);
+      const m2X = dimA * r2;
+      const p2BottomX = (r2 * 100).toFixed(2);
+      const p2BackX = ((1 - r2) * 100).toFixed(2);
+      setLineCoords(lines.p2B, 0, 0, p2BottomX, 100);
+      setLineCoords(lines.p2Back, p2BackX, 100, 0, 0);
+      tagM2.textContent = `M₂(${formatCoordNum(m2X)}, ${dimB}, 0)`;
+
+      const r3 = dimA / (dimA + dimB);
+      const m3Z = dimC * r3;
+      const p3Y = ((1 - r3) * 100).toFixed(2);
+      setLineCoords(lines.p3F, 0, 100, 100, p3Y);
+      setLineCoords(lines.p3R, 0, p3Y, 100, 0);
+      tagM3.textContent = `M₃(${dimA}, 0, ${formatCoordNum(m3Z)})`;
+
+      const myth2Info = getMyth2Metrics();
+      tagMyth1P1.textContent = `(${dimA},0,0)`;
+      tagMyth1P2.textContent = `(${dimA},${dimB},0)`;
+      tagMyth2Mid.textContent = myth2Info.midText;
+      tagB.textContent = `B(${dimA},${dimB},${dimC})`;
+
+      const sq1 = (dimA + dimC) ** 2 + dimB ** 2;
+      const sq2 = (dimB + dimC) ** 2 + dimA ** 2;
+      const sq3 = (dimA + dimB) ** 2 + dimC ** 2;
+      const minSq = Math.min(sq1, sq2, sq3);
+
+      const rad1 = formatRadical(sq1);
+      const rad2 = formatRadical(sq2);
+      const rad3 = formatRadical(sq3);
+      const dec1 = Math.sqrt(sq1).toFixed(2);
+      const dec2 = Math.sqrt(sq2).toFixed(2);
+      const dec3 = Math.sqrt(sq3).toFixed(2);
+
+      btnP1.classList.toggle('is-min', answerRevealed && sq1 === minSq);
+      btnP2.classList.toggle('is-min', answerRevealed && sq2 === minSq);
+      btnP3.classList.toggle('is-min', answerRevealed && sq3 === minSq);
+
+      if (answerRevealed) {
+        subP1.textContent = `${rad1} ≈ ${dec1}${sq1 === minSq ? ' ★最短' : ''}`;
+        subP2.textContent = `${rad2} ≈ ${dec2}${sq2 === minSq ? ' ★最短' : ''}`;
+        subP3.textContent = `${rad3} ≈ ${dec3}${sq3 === minSq ? ' ★最短' : ''}`;
+      } else {
+        subP1.textContent = '？待計算';
+        subP2.textContent = '？待計算';
+        subP3.textContent = '？待計算';
+      }
+
+      const myth1Len = dimA + dimB + dimC;
+      subM1.textContent = answerRevealed ? `${dimA}+${dimB}+${dimC} = ${myth1Len.toFixed(2)}` : '？待計算';
+
+      titleM2.textContent = `迷思 2 ${myth2Info.slotLabel}：走${myth2Info.routeLabel}中點`;
+      if (answerRevealed) {
+        subM2.textContent = myth2Info.isCollinear
+          ? `≈ ${myth2Info.len.toFixed(2)}（恰共線）`
+          : `≈ ${myth2Info.len.toFixed(2)}（有折角）`;
+      } else {
+        subM2.textContent = '點選循環切換（？待算）';
+      }
+
+      renderCompareBoard(sq1, sq2, sq3, rad1, rad2, rad3, dec1, dec2, dec3, myth1Len, myth2Info);
+      applyCoordVisibility();
+      updateOverlayMarkers();
+    }
+
+    function updateDimClasses() {
+      cuboid.classList.remove('is-unfolded', 'dim-front', 'dim-back', 'dim-right', 'dim-left', 'dim-top', 'dim-bottom');
+      if (foldProgress > 0) {
+        cuboid.classList.add('is-unfolded');
+        if (activeHinge === 1) {
+          cuboid.classList.add('dim-front', 'dim-back', 'dim-left', 'dim-top');
+        } else if (activeHinge === 2) {
+          cuboid.classList.add('dim-front', 'dim-right', 'dim-left', 'dim-top');
+        } else {
+          cuboid.classList.add('dim-bottom', 'dim-back', 'dim-left', 'dim-top');
+        }
+      }
+    }
+
+    function applyFoldProgress(deg) {
+      foldProgress = deg;
+      document.documentElement.style.setProperty('--fold-right-deg', activeHinge === 1 ? `${foldProgress}deg` : '0deg');
+      document.documentElement.style.setProperty('--fold-back-deg', activeHinge === 2 ? `${foldProgress}deg` : '0deg');
+      document.documentElement.style.setProperty('--fold-front-right-deg', activeHinge === 3 ? `${-foldProgress}deg` : '0deg');
+      updateDimClasses();
+      updateOverlayMarkers();
+    }
+
+    function syncButtons() {
+      const busy = animId !== null || isAntCrawling;
+      btnP1.disabled = busy;
+      btnP2.disabled = busy;
+      btnP3.disabled = busy;
+      btnM1.disabled = busy;
+      btnM2.disabled = busy;
+      btnRace.disabled = busy;
+      btnReveal.disabled = busy;
+      btnHide.disabled = busy;
+      coordModeSelect.disabled = busy;
+      hingeSelect.disabled = busy;
+      btnUnfold.disabled = busy || foldProgress >= 90;
+      btnFold.disabled = busy || foldProgress <= 0;
+    }
+
+    function animateFold(targetDeg, onComplete) {
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+
+      const startDeg = foldProgress;
+      const delta = targetDeg - startDeg;
+      if (Math.abs(delta) < 0.01) {
+        applyFoldProgress(targetDeg);
+        syncButtons();
+        if (onComplete) onComplete();
+        return;
+      }
+
+      animId = -1;
+      syncButtons();
+
+      const duration = 700;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        applyFoldProgress(startDeg + delta * ease);
+
+        if (t < 1) {
+          animId = requestAnimationFrame(step);
+        } else {
+          applyFoldProgress(targetDeg);
+          animId = null;
+          syncButtons();
+          if (onComplete) onComplete();
+        }
+      }
+
+      animId = requestAnimationFrame(step);
+    }
+
+    function startAntCrawlAndReveal() {
+      if (animId !== null || isAntCrawling) return;
+      if (antAnimId !== null) {
+        cancelAnimationFrame(antAnimId);
+        antAnimId = null;
+      }
+
+      answerRevealed = false;
+      isAntCrawling = true;
+      antCrawlProgress = 0;
+      updateDimensions();
+      syncButtons();
+
+      const duration = 1800;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        antCrawlProgress = t;
+        updateDimensions();
+
+        if (t < 1) {
+          antAnimId = requestAnimationFrame(step);
+        } else {
+          antCrawlProgress = 1;
+          isAntCrawling = false;
+          answerRevealed = true;
+          antAnimId = null;
+          updateDimensions();
+          syncButtons();
+        }
+      }
+
+      antAnimId = requestAnimationFrame(step);
+    }
+
+    function revealAnswersDirectly() {
+      if (animId !== null || isAntCrawling) return;
+      answerRevealed = true;
+      antCrawlProgress = 1;
+      updateDimensions();
+      syncButtons();
+    }
+
+    function hideAnswersForGuessing() {
+      if (animId !== null || isAntCrawling) return;
+      answerRevealed = false;
+      antCrawlProgress = 0;
+      updateDimensions();
+      syncButtons();
+    }
+
+    function syncVisibility() {
+      btnP1.classList.toggle('active', selected.p1);
+      btnP2.classList.toggle('active', selected.p2);
+      btnP3.classList.toggle('active', selected.p3);
+      btnM1.classList.toggle('active', selected.m1);
+      btnM2.classList.toggle('active', selected.m2);
+
+      hingeSelect.value = `${activeHinge}`;
+      hingeRight.classList.toggle('hidden', activeHinge === 3);
+      hingeFrontRight.classList.toggle('hidden', activeHinge !== 3);
+
+      setSvgGroupHidden(svgGroups.p1B, !selected.p1);
+      setSvgGroupHidden(svgGroups.p1R, !selected.p1);
+      ptM1.classList.toggle('hidden', !selected.p1);
+
+      setSvgGroupHidden(svgGroups.p2B, !selected.p2);
+      setSvgGroupHidden(svgGroups.p2Back, !selected.p2);
+      ptM2.classList.toggle('hidden', !selected.p2);
+
+      setSvgGroupHidden(svgGroups.p3F, !selected.p3);
+      setSvgGroupHidden(svgGroups.p3R, !selected.p3);
+      ptM3.classList.toggle('hidden', !selected.p3);
+
+      setSvgGroupHidden(svgGroups.m1B, !selected.m1);
+      setSvgGroupHidden(svgGroups.m1R, !selected.m1);
+      ptMyth1P1.classList.toggle('hidden', !selected.m1);
+      ptMyth1P2.classList.toggle('hidden', !selected.m1);
+
+      const m2Mode = getCurrentMyth2Mode();
+      setSvgGroupHidden(svgGroups.m2P1B, !(selected.m2 && m2Mode === 1));
+      setSvgGroupHidden(svgGroups.m2P1R, !(selected.m2 && m2Mode === 1));
+      setSvgGroupHidden(svgGroups.m2P2B, !(selected.m2 && m2Mode === 2));
+      setSvgGroupHidden(svgGroups.m2P2Back, !(selected.m2 && m2Mode === 2));
+      setSvgGroupHidden(svgGroups.m2P3F, !(selected.m2 && m2Mode === 3));
+      setSvgGroupHidden(svgGroups.m2P3R, !(selected.m2 && m2Mode === 3));
+      ptMyth2Mid.classList.toggle('hidden', !selected.m2);
+
+      applyFoldProgress(foldProgress);
+      updateDimensions();
+      syncButtons();
+    }
+
+    function changeHinge(targetHinge) {
+      if (targetHinge === activeHinge || animId !== null || isAntCrawling) return;
+      if (foldProgress > 0) {
+        animateFold(0, () => {
+          activeHinge = targetHinge;
+          applyFoldProgress(0);
+          syncVisibility();
+        });
+      } else {
+        activeHinge = targetHinge;
+        applyFoldProgress(0);
+        syncVisibility();
+      }
+    }
+
+    function toggleSeries(key, preferredHinge) {
+      if (animId !== null || isAntCrawling) return;
+      const nextVal = !selected[key];
+      const activeCount = Object.values(selected).filter(Boolean).length;
+      if (!nextVal && activeCount <= 1) return;
+
+      answerRevealed = false;
+      antCrawlProgress = 0;
+
+      selected[key] = nextVal;
+      if (nextVal && preferredHinge && preferredHinge !== activeHinge) {
+        changeHinge(preferredHinge);
+      } else {
+        syncVisibility();
+      }
+    }
+
+    function cycleMyth2() {
+      if (animId !== null || isAntCrawling) return;
+      answerRevealed = false;
+      antCrawlProgress = 0;
+
+      if (!selected.m2) {
+        selected.m2 = true;
+      } else {
+        myth2CycleIdx = (myth2CycleIdx + 1) % myth2Order.length;
+      }
+
+      const targetHinge = getCurrentMyth2Mode();
+      if (targetHinge !== activeHinge) {
+        changeHinge(targetHinge);
+      } else {
+        syncVisibility();
+      }
+    }
+
+    coordModeSelect.addEventListener('change', () => {
+      coordMode = coordModeSelect.value;
+      applyCoordVisibility();
+    });
+
+    btnP1.addEventListener('click', () => toggleSeries('p1', 1));
+    btnP2.addEventListener('click', () => toggleSeries('p2', 2));
+    btnP3.addEventListener('click', () => toggleSeries('p3', 3));
+    btnM1.addEventListener('click', () => toggleSeries('m1', 1));
+    btnM2.addEventListener('click', cycleMyth2);
+
+    btnRace.addEventListener('click', startAntCrawlAndReveal);
+    btnReveal.addEventListener('click', revealAnswersDirectly);
+    btnHide.addEventListener('click', hideAnswersForGuessing);
+
+    hingeSelect.addEventListener('change', () => {
+      changeHinge(parseInt(hingeSelect.value, 10));
+    });
+
+    btnUnfold.addEventListener('click', () => {
+      animateFold(90);
+    });
+
+    btnFold.addEventListener('click', () => {
+      animateFold(0);
+    });
+
+    sliderA.addEventListener('input', () => {
+      dimA = parseInt(sliderA.value, 10);
+      answerRevealed = false;
+      antCrawlProgress = 0;
+      updateDimensions();
+    });
+
+    sliderB.addEventListener('input', () => {
+      dimB = parseInt(sliderB.value, 10);
+      answerRevealed = false;
+      antCrawlProgress = 0;
+      updateDimensions();
+    });
+
+    sliderC.addEventListener('input', () => {
+      dimC = parseInt(sliderC.value, 10);
+      answerRevealed = false;
+      antCrawlProgress = 0;
+      updateDimensions();
+    });
+
+    sliderX.addEventListener('input', () => {
+      rotX = parseInt(sliderX.value, 10);
+      updateCuboidTransform();
+    });
+
+    sliderY.addEventListener('input', () => {
+      rotY = parseInt(sliderY.value, 10);
+      updateCuboidTransform();
+    });
+
+    sliderZoom.addEventListener('input', () => {
+      zoomPct = parseInt(sliderZoom.value, 10);
+      updateZoom();
+    });
+
+    scene.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      scene.setPointerCapture(e.pointerId);
+    });
+
+    scene.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      startX = e.clientX;
+      startY = e.clientY;
+
+      rotY = clampAngle(rotY + dx * 0.5);
+      rotX = clampAngle(rotX - dy * 0.5);
+      updateCuboidTransform();
+    });
+
+    scene.addEventListener('pointerup', (e) => {
+      isDragging = false;
+      scene.releasePointerCapture(e.pointerId);
+    });
+
+    scene.addEventListener('pointercancel', () => {
+      isDragging = false;
+    });
+
+    updateZoom();
+    updateCuboidTransform();
+    syncVisibility();
+  </script>
+
+</body>
+</html>
